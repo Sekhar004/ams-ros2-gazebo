@@ -1,0 +1,12 @@
+# Mission waypoints in the MAP frame: [x, y, yaw(rad)].  Robot starts at (0,0).
+# Route: lower-right room -> through gap to upper-right room -> back through the
+# lower-right room -> through the doorway into the left room -> home.
+waypoint_mission:
+  ros__parameters:
+    waypoints: [ 3.2, -3.8, 0.0,
+                 3.2,  3.5, 1.57,
+                -3.0,  3.5, 3.14,
+                -3.0, -3.5, -1.57,
+                 0.0,  0.0, 0.0 ]
+    loops: 1
+    leg_timeout_s: 180.0
