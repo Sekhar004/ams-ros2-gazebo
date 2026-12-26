@@ -55,14 +55,17 @@ def generate_launch_description():
     ]
     mission = Node(package='ams_simbot', executable='waypoint_mission', output='screen',
                    condition=IfCondition(LaunchConfiguration('mission')),
-                   parameters=[os.path.join(pkg, 'config', 'waypoints.yaml'), sim_time])
+                   parameters=[os.path.join(pkg, 'config', 'waypoints.yaml'), sim_time,
+                               {'localizer': 'amcl', 'waypoint_source': LaunchConfiguration('waypoints')}])
 
     return LaunchDescription([
         DeclareLaunchArgument('gui', default_value='true'),
         DeclareLaunchArgument('rviz', default_value='true'),
         DeclareLaunchArgument('vision', default_value='false'),
         DeclareLaunchArgument('mission', default_value='false', description='run the 5-waypoint mission'),
-        DeclareLaunchArgument('map', default_value=os.path.join(pkg, 'maps', 'ams_arena_full.yaml'),
+        DeclareLaunchArgument('waypoints', default_value='file',
+                              description="'file' = config/waypoints.yaml, 'auto' = picked from the map"),
+        DeclareLaunchArgument('map', default_value=os.path.join(pkg, 'maps', 'ams_arena_slam.yaml'),
                               description='map yaml (default: ground-truth map; use your SLAM map!)'),
         sim,
         TimerAction(period=10.0, actions=localization),

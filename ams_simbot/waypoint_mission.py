@@ -18,7 +18,11 @@ from nav_msgs.msg import Odometry
 from nav2_simple_commander.robot_navigator import BasicNavigator, TaskResult
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import LaserScan
+from nav_msgs.msg import OccupancyGrid
+from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy
 from tf2_ros import Buffer, TransformListener
+
+from ams_simbot.waypoint_picker import pick_waypoints
 
 
 def make_pose(nav, x, y, yaw):
@@ -36,6 +40,9 @@ def main():
     nav.declare_parameter('waypoints', [3.2, -3.8, 0.0, 0.0, 0.0, 0.0])
     nav.declare_parameter('loops', 1)
     nav.declare_parameter('leg_timeout_s', 180.0)
+    nav.declare_parameter('localizer', 'amcl')          # 'amcl' (map_server+AMCL) | 'none' (live SLAM provides map->odom)
+    nav.declare_parameter('waypoint_source', 'file')    # 'file' (waypoints param) | 'auto' (picked from /map)
+    nav.declare_parameter('n_auto', 5)
     wp = list(nav.get_parameter('waypoints').value)
     loops = int(nav.get_parameter('loops').value)
     timeout = float(nav.get_parameter('leg_timeout_s').value)
@@ -71,9 +78,42 @@ def main():
     nav.create_subscription(LaserScan, 'scan', on_scan, qos_profile_sensor_data)
     nav.create_timer(0.25, log_pose)
 
-    nav.setInitialPose(make_pose(nav, 0.0, 0.0, 0.0))
-    nav.get_logger().info('Waiting for Nav2 to become active ...')
-    nav.waitUntilNav2Active()
+    localizer = nav.get_parameter('localizer').value
+    if localizer == 'amcl':
+        nav.setInitialPose(make_pose(nav, 0.0, 0.0, 0.0))
+        nav.get_logger().info('Waiting for Nav2 + AMCL to become active ...')
+        nav.waitUntilNav2Active()
+    else:                                               # live SLAM: wait for action server + map->base_link TF
+        nav.get_logger().info('Waiting for Nav2 action server and SLAM TF ...')
+        nav.nav_to_pose_client.wait_for_server()
+        while rclpy.ok():
+            rclpy.spin_once(nav, timeout_sec=0.5)
+            if tf_buf.can_transform('map', 'base_link', Time()):
+                break
+
+    if nav.get_parameter('waypoint_source').value == 'auto':
+        qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
+                         reliability=ReliabilityPolicy.RELIABLE)
+        box = {}
+        nav.create_subscription(OccupancyGrid, 'map', lambda m: box.__setitem__('m', m), qos)
+        t_wait = time.monotonic()
+        while 'm' not in box and time.monotonic() - t_wait < 60 and rclpy.ok():
+            rclpy.spin_once(nav, timeout_sec=0.5)
+        try:
+            t = tf_buf.lookup_transform('map', 'base_link', Time())
+            start = (t.transform.translation.x, t.transform.translation.y)
+        except Exception:
+            start = (0.0, 0.0)
+        goals = []
+        if 'm' in box:
+            m = box['m']
+            goals = pick_waypoints(m.data, m.info.width, m.info.height, m.info.resolution,
+                                   m.info.origin.position.x, m.info.origin.position.y, start,
+                                   n=int(nav.get_parameter('n_auto').value))
+        nav.get_logger().info(f'AUTO waypoints from map: {goals}')
+        if not goals:
+            nav.get_logger().error('Could not pick waypoints from /map -> aborting')
+            nav.destroy_node(); rclpy.try_shutdown(); return
     nav.get_logger().info(f'Nav2 active. Mission: {len(goals)} waypoints x {loops} loop(s)')
 
     rows, leg = [], 0

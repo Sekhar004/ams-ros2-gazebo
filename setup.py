@@ -20,7 +20,7 @@ setup(
     zip_safe=True,
     maintainer='AMS Project Group',
     maintainer_email='student@example.com',
-    description='Autonomous mapping and navigation of TurtleBot3 Waffle Pi in Gazebo Harmonic',
+    description='Autonomous mapping and navigation of TurtleBot3 Waffle Pi in Gazebo Jetty',
     license='Apache-2.0',
     entry_points={
         'console_scripts': [

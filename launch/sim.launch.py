@@ -1,4 +1,4 @@
-"""Gazebo Harmonic + TurtleBot3 Waffle Pi in the AMS arena (+ ROS 2 bridge, TF)."""
+"""Gazebo Jetty + TurtleBot3 Waffle Pi in the AMS arena (+ ROS 2 bridge, TF)."""
 import os
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription

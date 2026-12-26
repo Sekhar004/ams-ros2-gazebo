@@ -1,4 +1,4 @@
-# Nav2 parameters for TurtleBot3 Waffle Pi (ROS 2 Jazzy). Tuned for the AMS arena.
+# Nav2 parameters for TurtleBot3 Waffle Pi. Tuned for the AMS arena and ROS 2 simulation time.
 amcl:
   ros__parameters:
     use_sim_time: True
